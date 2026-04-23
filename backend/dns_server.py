@@ -1,8 +1,8 @@
 import socket
 import struct
 import threading
-from typing import List, Dict, Tuple
-from config import FilterConfig
+from typing import List, Dict, Tuple, Set
+from config import FilterConfig, extract_root_domain
 
 
 class DNSServer:
@@ -12,6 +12,9 @@ class DNSServer:
         self.running = False
         self.server_socket = None
         self.stats = {'queries': 0, 'blocked': 0}
+        self._query_lock = threading.Lock()
+        self._queries: Set[str] = set()
+        self._max_queries = 1000
 
     def parse_dns_query(self, data: bytes) -> Tuple[str, int]:
         """
@@ -129,6 +132,30 @@ class DNSServer:
         
         return transaction_id + flags + struct.pack('!H', qdcount) + ancount + nscount + arcount + question
 
+    def _record_query(self, domain: str):
+        """
+        记录DNS查询（提取一级域名）
+        """
+        root_domain = extract_root_domain(domain)
+        with self._query_lock:
+            if len(self._queries) >= self._max_queries:
+                self._queries.clear()
+            self._queries.add(root_domain)
+
+    def get_queries(self) -> List[str]:
+        """
+        获取所有记录的DNS查询（一级域名列表）
+        """
+        with self._query_lock:
+            return list(self._queries)
+
+    def clear_queries(self):
+        """
+        清空查询记录
+        """
+        with self._query_lock:
+            self._queries.clear()
+
     def handle_request(self, data: bytes, addr: tuple) -> bytes:
         """
         处理DNS请求
@@ -137,6 +164,9 @@ class DNSServer:
         
         try:
             domain, qtype = self.parse_dns_query(data)
+            
+            # 记录查询
+            self._record_query(domain)
             
             if self.should_block(domain):
                 self.stats['blocked'] += 1

@@ -1,7 +1,7 @@
 import json
 import os
 import re
-from typing import List, Dict, Tuple
+from typing import List, Dict, Tuple, Set
 
 
 def extract_domain_from_url(url: str) -> str:
@@ -56,6 +56,38 @@ def is_valid_domain(domain: str) -> bool:
             return False
     
     return True
+
+
+def extract_root_domain(domain: str) -> str:
+    """
+    从域名中提取一级域名（根域名）
+    例如：
+    - www.example.com -> example.com
+    - sub.example.co.uk -> example.co.uk
+    - example.com -> example.com
+    
+    注意：这是一个简化版本，对于复杂的TLD（如 .co.uk）可能需要TLD数据库
+    这里采用简单的策略：保留最后两个部分，除非最后一部分是常见的二级TLD
+    """
+    if not domain:
+        return domain
+    
+    domain = domain.lower().strip()
+    
+    # 常见的二级顶级域名（用于更好的提取）
+    common_second_tlds = {'co', 'com', 'net', 'org', 'gov', 'edu', 'ac', 'me', 'tv', 'io'}
+    
+    labels = domain.split('.')
+    
+    if len(labels) <= 2:
+        return domain
+    
+    # 简单策略：检查倒数第二个标签是否是常见的二级TLD
+    # 如果是，则保留最后三个部分，否则保留最后两个
+    if len(labels) >= 3 and labels[-2] in common_second_tlds:
+        return '.'.join(labels[-3:])
+    else:
+        return '.'.join(labels[-2:])
 
 
 class FilterConfig:
@@ -252,6 +284,27 @@ class FilterConfig:
                 return True
         
         return False
+
+    def set_upstream_dns(self, dns_server: str) -> Tuple[bool, str]:
+        """
+        设置上游DNS服务器
+        返回: (成功与否, 消息)
+        """
+        dns_server = dns_server.strip()
+        
+        if not dns_server:
+            return False, "DNS服务器地址不能为空"
+        
+        # 简单验证IP格式
+        import ipaddress
+        try:
+            ipaddress.ip_address(dns_server)
+        except ValueError:
+            return False, f"无效的IP地址格式: {dns_server}"
+        
+        self.upstream_dns = dns_server
+        self.save_config()
+        return True, f"已设置上游DNS服务器为: {dns_server}"
 
     def get_config(self) -> Dict:
         """

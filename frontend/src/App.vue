@@ -41,9 +41,25 @@
       </div>
 
       <div class="stats-grid" style="margin-top: 16px;">
-        <div class="stat-item">
-          <div class="stat-value">{{ status.upstream_dns }}</div>
-          <div class="stat-label">上游DNS服务器</div>
+        <div class="stat-item" style="grid-column: span 2;">
+          <div class="form-row" style="justify-content: center; margin-bottom: 8px;">
+            <input 
+              type="text" 
+              class="form-input" 
+              style="max-width: 200px; text-align: center;"
+              :value="status.upstream_dns"
+              @input="editingUpstreamDns = $event.target.value"
+              placeholder="输入DNS服务器IP"
+            >
+            <button 
+              class="btn btn-primary btn-sm" 
+              @click="updateUpstreamDns"
+              :disabled="!editingUpstreamDns.trim() || editingUpstreamDns.trim() === status.upstream_dns"
+            >
+              💾 保存
+            </button>
+          </div>
+          <div class="stat-label">上游DNS服务器（点击修改）</div>
         </div>
         <div class="stat-item">
           <div class="stat-value">{{ status.blocked_keywords_count }}</div>
@@ -53,6 +69,9 @@
           <div class="stat-value">{{ status.blocked_ips_count }}</div>
           <div class="stat-label">屏蔽IP数</div>
         </div>
+      </div>
+
+      <div class="stats-grid" style="margin-top: 16px;">
         <div class="stat-item">
           <div style="display: flex; gap: 8px; justify-content: center;">
             <button 
@@ -71,6 +90,48 @@
             </button>
           </div>
           <div class="stat-label">服务器控制</div>
+        </div>
+        <div class="stat-item">
+          <div style="display: flex; gap: 8px; justify-content: center;">
+            <span class="stat-value" style="font-size: 1rem; font-weight: normal;">8.8.8.8</span>
+            <button 
+              class="btn btn-secondary btn-sm" 
+              @click="setQuickDns('8.8.8.8')"
+            >
+              谷歌
+            </button>
+          </div>
+          <div style="display: flex; gap: 8px; justify-content: center; margin-top: 8px;">
+            <span class="stat-value" style="font-size: 1rem; font-weight: normal;">114.114.114.114</span>
+            <button 
+              class="btn btn-secondary btn-sm" 
+              @click="setQuickDns('114.114.114.114')"
+            >
+              114
+            </button>
+          </div>
+          <div class="stat-label">快速设置</div>
+        </div>
+        <div class="stat-item">
+          <div style="display: flex; gap: 8px; justify-content: center;">
+            <span class="stat-value" style="font-size: 1rem; font-weight: normal;">223.5.5.5</span>
+            <button 
+              class="btn btn-secondary btn-sm" 
+              @click="setQuickDns('223.5.5.5')"
+            >
+              阿里云
+            </button>
+          </div>
+          <div style="display: flex; gap: 8px; justify-content: center; margin-top: 8px;">
+            <span class="stat-value" style="font-size: 1rem; font-weight: normal;">119.29.29.29</span>
+            <button 
+              class="btn btn-secondary btn-sm" 
+              @click="setQuickDns('119.29.29.29')"
+            >
+              腾讯DNSPod
+            </button>
+          </div>
+          <div class="stat-label">国内DNS</div>
         </div>
       </div>
     </div>
@@ -102,6 +163,13 @@
           @click="activeTab = 'ips'"
         >
           🌐 IP屏蔽
+        </button>
+        <button 
+          class="tab" 
+          :class="{ active: activeTab === 'queries' }"
+          @click="activeTab = 'queries'; fetchQueries()"
+        >
+          📋 请求记录
         </button>
       </div>
 
@@ -205,6 +273,82 @@
               <button class="btn btn-danger btn-sm" @click="removeIp(ip)">
                 🗑️ 删除
               </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 请求记录 -->
+      <div v-if="activeTab === 'queries'">
+        <div class="form-group">
+          <div class="form-row" style="justify-content: space-between; align-items: center;">
+            <div style="display: flex; gap: 8px; align-items: center;">
+              <button 
+                class="btn btn-primary btn-sm" 
+                @click="fetchQueries"
+              >
+                🔄 刷新
+              </button>
+              <button 
+                class="btn btn-warning btn-sm" 
+                @click="clearAllQueries"
+              >
+                🗑️ 清空记录
+              </button>
+              <button 
+                class="btn" 
+                :class="isEditMode ? 'btn-danger' : 'btn-secondary'"
+                @click="toggleEditMode"
+              >
+                {{ isEditMode ? '✓ 完成编辑' : '✏️ 编辑模式' }}
+              </button>
+            </div>
+            <div style="font-size: 0.9rem; color: #64748b;">
+              共 {{ queries.length }} 条记录
+              <span v-if="isEditMode" style="margin-left: 8px; color: #ef4444;">
+                ⚠️ 编辑模式：点击域名可添加到屏蔽列表
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="list-container">
+          <div v-if="queries.length === 0" class="empty-state">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <p>暂无请求记录</p>
+            <p style="font-size: 0.85rem; margin-top: 8px;">DNS服务器运行后，请求记录将显示在这里</p>
+          </div>
+          <div v-else>
+            <div 
+              v-for="item in queries" 
+              :key="item.domain" 
+              class="list-item"
+              :class="{ 'list-item-blocked': item.is_blocked, 'list-item-editable': isEditMode && !item.is_blocked }"
+              @click="isEditMode && !item.is_blocked ? addDomainFromQuery(item.domain) : null"
+            >
+              <span class="item-name">
+                <span v-if="item.is_blocked" class="blocked-indicator">🚫</span>
+                {{ item.domain }}
+                <span v-if="isEditMode && !item.is_blocked" class="edit-hint">
+                  点击添加到屏蔽列表
+                </span>
+              </span>
+              <div v-if="!isEditMode">
+                <span 
+                  v-if="item.is_blocked" 
+                  class="status-badge status-blocked"
+                >
+                  已屏蔽
+                </span>
+                <span 
+                  v-else 
+                  class="status-badge status-normal"
+                >
+                  正常访问
+                </span>
+              </div>
             </div>
           </div>
         </div>
@@ -478,6 +622,9 @@ export default {
     const domains = ref([])
     const keywords = ref([])
     const ips = ref([])
+    const queries = ref([])
+    const isEditMode = ref(false)
+    const editingUpstreamDns = ref('')
     
     const newDomain = ref('')
     const newKeyword = ref('')
@@ -662,6 +809,77 @@ export default {
       }
     }
 
+    const updateUpstreamDns = async () => {
+      const dns = editingUpstreamDns.value.trim()
+      if (!dns) return
+      
+      try {
+        await axios.post('/api/upstream-dns', {
+          dns_server: dns
+        })
+        showToast(`已设置上游DNS服务器为: ${dns}`)
+        fetchStatus()
+      } catch (error) {
+        showToast(error.response?.data?.error || '设置失败', 'error')
+      }
+    }
+
+    const setQuickDns = async (dns) => {
+      try {
+        await axios.post('/api/upstream-dns', {
+          dns_server: dns
+        })
+        showToast(`已设置上游DNS服务器为: ${dns}`)
+        fetchStatus()
+      } catch (error) {
+        showToast(error.response?.data?.error || '设置失败', 'error')
+      }
+    }
+
+    const fetchQueries = async () => {
+      try {
+        const response = await axios.get('/api/queries')
+        queries.value = response.data.queries
+      } catch (error) {
+        console.error('获取查询记录失败:', error)
+        queries.value = []
+      }
+    }
+
+    const clearAllQueries = async () => {
+      try {
+        await axios.post('/api/queries/clear')
+        queries.value = []
+        showToast('查询记录已清空')
+      } catch (error) {
+        showToast(error.response?.data?.error || '清空失败', 'error')
+      }
+    }
+
+    const toggleEditMode = () => {
+      isEditMode.value = !isEditMode.value
+    }
+
+    const addDomainFromQuery = async (domain) => {
+      try {
+        await axios.post('/api/domains', {
+          domain: domain
+        })
+        showToast(`已添加域名到屏蔽列表: ${domain}`)
+        
+        // 更新本地状态
+        const queryItem = queries.value.find(q => q.domain === domain)
+        if (queryItem) {
+          queryItem.is_blocked = true
+        }
+        
+        fetchDomains()
+        fetchStatus()
+      } catch (error) {
+        showToast(error.response?.data?.error || '添加失败', 'error')
+      }
+    }
+
     let refreshInterval = null
 
     onMounted(() => {
@@ -689,6 +907,9 @@ export default {
       domains,
       keywords,
       ips,
+      queries,
+      isEditMode,
+      editingUpstreamDns,
       newDomain,
       newKeyword,
       newIp,
@@ -702,7 +923,13 @@ export default {
       addIp,
       removeIp,
       startServer,
-      stopServer
+      stopServer,
+      updateUpstreamDns,
+      setQuickDns,
+      fetchQueries,
+      clearAllQueries,
+      toggleEditMode,
+      addDomainFromQuery
     }
   }
 }
